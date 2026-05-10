@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Spam Classifier</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary: #6366f1;
+        --primary-hover: #4f46e5;
+        --bg-color: #0f172a;
+        --glass-bg: rgba(30, 41, 59, 0.7);
+        --glass-border: rgba(255, 255, 255, 0.1);
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+        --spam-color: #ef4444;
+        --ham-color: #10b981;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-main);
+        min-height: 100vh;
+        overflow-x: hidden;
+        overflow-y: auto;
+        padding: 40px 20px;
+        position: relative;
+      }
+
+      .main-wrapper {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 30px;
+        justify-content: center;
+        align-items: flex-start;
+        max-width: 1200px;
+        margin: 0 auto;
+        z-index: 10;
+        position: relative;
+      }
+
+      /* Animated Background Elements */
+      .bg-shape {
+        position: absolute;
+        filter: blur(100px);
+        z-index: -1;
+        animation: float 10s infinite alternate ease-in-out;
+      }
+
+      .shape1 {
+        width: 400px;
+        height: 400px;
+        background: rgba(99, 102, 241, 0.4);
+        top: -100px;
+        left: -100px;
+        border-radius: 50%;
+      }
+
+      .shape2 {
+        width: 500px;
+        height: 500px;
+        background: rgba(236, 72, 153, 0.3);
+        bottom: -150px;
+        right: -100px;
+        border-radius: 50%;
+        animation-delay: -5s;
+      }
+
+      .shape3 {
+        width: 300px;
+        height: 300px;
+        background: rgba(16, 185, 129, 0.2);
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        animation-duration: 15s;
+      }
+
+      @keyframes float {
+        0% {
+          transform: translate(0, 0) scale(1);
+        }
+        100% {
+          transform: translate(30px, 50px) scale(1.1);
+        }
+      }
+
+      /* Container */
+      .container {
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        border-radius: 24px;
+        padding: 50px 40px;
+        width: 100%;
+        flex: 1;
+        min-width: 350px;
+        max-width: 600px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        text-align: center;
+        transform: translateY(0);
+        transition:
+          transform 0.3s ease,
+          box-shadow 0.3s ease;
+      }
+
+      .container:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.6);
+      }
+
+      /* Typography */
+      h2 {
+        font-size: 2.2rem;
+        font-weight: 700;
+        margin-bottom: 10px;
+        background: linear-gradient(135deg, #fff, #cbd5e1);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        letter-spacing: -0.5px;
+      }
+
+      p.subtitle {
+        color: var(--text-muted);
+        font-size: 1rem;
+        margin-bottom: 35px;
+      }
+
+      /* Form Elements */
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        margin-bottom: 30px;
+      }
+
+      .input-group {
+        text-align: left;
+        position: relative;
+      }
+
+      label {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: var(--text-main);
+        margin-bottom: 8px;
+        display: block;
+        transition: color 0.3s;
+      }
+
+      input[type="text"],
+      textarea {
+        width: 100%;
+        padding: 16px 20px;
+        font-size: 1.05rem;
+        font-family: inherit;
+        color: white;
+        background: rgba(15, 23, 42, 0.6);
+        border: 2px solid var(--glass-border);
+        border-radius: 12px;
+        outline: none;
+        transition: all 0.3s ease;
+      }
+
+      textarea {
+        resize: vertical;
+        min-height: 120px;
+      }
+
+      input[type="text"]:focus,
+      textarea:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+        background: rgba(15, 23, 42, 0.8);
+      }
+
+      input[type="text"]::placeholder,
+      textarea::placeholder {
+        color: #64748b;
+      }
+
+      .accuracy-badge {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        background: rgba(16, 185, 129, 0.15);
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        color: var(--ham-color);
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .history-table {
+        width: 100%;
+        margin-top: 30px;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 0.9rem;
+      }
+
+      .history-table th {
+        color: var(--text-muted);
+        font-weight: 600;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--glass-border);
+      }
+
+      .history-table td {
+        padding: 12px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        color: var(--text-main);
+      }
+
+      .history-table .history-text {
+        max-width: 250px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding-right: 10px;
+      }
+
+      .history-table .history-spam {
+        color: var(--spam-color);
+        font-weight: 600;
+      }
+
+      .history-table .history-ham {
+        color: var(--ham-color);
+        font-weight: 600;
+      }
+
+      .confidence-text {
+        font-size: 0.9rem;
+        color: rgba(255, 255, 255, 0.8);
+        margin-left: auto;
+        background: rgba(0, 0, 0, 0.2);
+        padding: 4px 10px;
+        border-radius: 12px;
+      }
+
+      .dashboard-section {
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        border-radius: 24px;
+        padding: 40px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        flex: 1;
+        min-width: 350px;
+        max-width: 500px;
+        text-align: left;
+      }
+
+      .dashboard-section h3 {
+        font-size: 1.3rem;
+        margin-bottom: 20px;
+        color: var(--text-main);
+        text-align: center;
+      }
+
+      .charts-container {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .chart-box {
+        background: rgba(15, 23, 42, 0.4);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        padding: 15px;
+        flex: 1;
+        min-width: 200px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        height: 250px;
+      }
+
+      .chart-box h4 {
+        font-size: 0.9rem;
+        color: var(--text-muted);
+        margin-bottom: 10px;
+      }
+
+      .chart-box canvas {
+        max-height: 180px;
+      }
+
+      button {
+        background: linear-gradient(
+          135deg,
+          var(--primary),
+          var(--primary-hover)
+        );
+        color: white;
+        font-family: inherit;
+        font-size: 1.1rem;
+        font-weight: 600;
+        padding: 16px;
+        border: none;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+        position: relative;
+        overflow: hidden;
+      }
+
+      button::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(255, 255, 255, 0.2),
+          transparent
+        );
+        transition: left 0.5s ease;
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(99, 102, 241, 0.5);
+      }
+
+      button:hover::after {
+        left: 100%;
+      }
+
+      button:active {
+        transform: translateY(1px);
+      }
+
+      /* Results */
+      .result-box {
+        padding: 20px;
+        border-radius: 12px;
+        margin-top: 25px;
+        font-size: 1.25rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        animation: slideUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        opacity: 0;
+        transform: translateY(20px);
+      }
+
+      @keyframes slideUp {
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .result-box.spam {
+        background: rgba(239, 68, 68, 0.15);
+        border: 1px solid rgba(239, 68, 68, 0.3);
+        color: var(--spam-color);
+        box-shadow: 0 0 20px rgba(239, 68, 68, 0.2);
+      }
+
+      .result-box.ham {
+        background: rgba(16, 185, 129, 0.15);
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        color: var(--ham-color);
+        box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
+      }
+
+      .icon {
+        width: 24px;
+        height: 24px;
+        fill: currentColor;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Background Animations -->
+    <div class="bg-shape shape1"></div>
+    <div class="bg-shape shape2"></div>
+    <div class="bg-shape shape3"></div>
+
+    <div class="main-wrapper">
+      <div class="container">
+        {% if accuracy %}
+        <div class="accuracy-badge">
+          <svg
+            class="icon"
+            viewBox="0 0 24 24"
+            style="width: 16px; height: 16px"
+          >
+            <path
+              d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"
+            />
+          </svg>
+          Model Accuracy: {{ accuracy }}%
+        </div>
+        {% endif %}
+
+        <h2>AI Spam Classifier</h2>
+        <p class="subtitle">
+          Enter an email or message below to check if it's spam.
+        </p>
+
+        <form method="post">
+          <div class="input-group">
+            <label for="subject">Message Content</label>
+            <textarea
+              id="subject"
+              name="subject"
+              placeholder="e.g., You have won a $1,000 gift card! Reply to claim."
+              required
+            ></textarea>
+          </div>
+          <button type="submit">Analyze Message</button>
+        </form>
+
+        {% if result %}
+        <div
+          class="result-box {% if result == 'Spam' %}spam{% else %}ham{% endif %}"
+        >
+          {% if result == 'Spam' %}
+          <svg class="icon" viewBox="0 0 24 24">
+            <path
+              d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+            />
+          </svg>
+          Warning: Spam! {% else %}
+          <svg class="icon" viewBox="0 0 24 24">
+            <path
+              d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"
+            />
+          </svg>
+          Safe: Not Spam {% endif %} {% if confidence %}
+          <span class="confidence-text">{{ confidence }}% Match</span>
+          {% endif %}
+        </div>
+
+        {% if confidence %}
+        <div
+          style="
+            margin-top: 25px;
+            width: 220px;
+            height: 130px;
+            margin-left: auto;
+            margin-right: auto;
+            position: relative;
+          "
+        >
+          <canvas id="gaugeChart"></canvas>
+          <div
+            style="
+              position: absolute;
+              top: 65%;
+              left: 50%;
+              transform: translate(-50%, -50%);
+              text-align: center;
+            "
+          >
+            <span
+              style="
+                font-size: 0.85rem;
+                color: var(--text-muted);
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+              "
+              >Threat Level</span
+            ><br />
+            <strong style="font-size: 1.5rem; color: var(--text-main)"
+              >{{ confidence }}%</strong
+            >
+          </div>
+        </div>
+        {% endif %} {% endif %} {% if history %}
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Recent Messages</th>
+              <th>Result</th>
+              <th>Confidence</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in history %}
+            <tr>
+              <td class="history-text" title="{{ item.text }}">
+                {{ item.text }}
+              </td>
+              <td
+                class="{% if item.result == 'Spam' %}history-spam{% else %}history-ham{% endif %}"
+              >
+                {{ item.result }}
+              </td>
+              <td>{{ item.confidence }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <form
+          action="/clear_history"
+          method="post"
+          style="margin-top: 15px; margin-bottom: 0"
+        >
+          <button
+            type="submit"
+            style="
+              background: rgba(239, 68, 68, 0.15);
+              border: 1px solid rgba(239, 68, 68, 0.3);
+              color: var(--spam-color);
+              box-shadow: none;
+              padding: 10px 15px;
+              font-size: 0.9rem;
+            "
+          >
+            Clear History
+          </button>
+        </form>
+        {% endif %}
+      </div>
+
+      {% if history %}
+      <div class="dashboard-section">
+        <h3>Your Session Analytics</h3>
+        <div class="charts-container">
+          <div class="chart-box">
+            <h4>Spam vs Safe Ratio</h4>
+            <canvas id="pieChart"></canvas>
+          </div>
+          <div class="chart-box" style="flex: 1.5; min-width: 250px">
+            <h4>Recent Confidence</h4>
+            <canvas id="barChart"></canvas>
+          </div>
+          <div class="chart-box" style="flex: 1.5; min-width: 250px">
+            <h4>Length vs Confidence</h4>
+            <canvas id="scatterChart"></canvas>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+      {% if history %}
+      // Setup Chart.js defaults for dark theme
+      Chart.defaults.color = '#94a3b8';
+      Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
+
+      // Pie Chart
+      const pieCtx = document.getElementById('pieChart').getContext('2d');
+      new Chart(pieCtx, {
+          type: 'doughnut',
+          data: {
+              labels: ['Safe', 'Spam'],
+              datasets: [{
+                  data: [{{ session_ham_count }}, {{ session_spam_count }}],
+                  backgroundColor: ['#10b981', '#ef4444'],
+                  borderWidth: 0,
+                  hoverOffset: 4
+              }]
+          },
+          options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                  legend: { position: 'bottom', labels: { boxWidth: 12 } }
+              }
+          }
+      });
+
+      // Bar Chart
+      const barCtx = document.getElementById('barChart').getContext('2d');
+      const labels = {{ recent_labels | tojson | safe }};
+      const data = {{ recent_confidences | tojson | safe }};
+
+      new Chart(barCtx, {
+          type: 'bar',
+          data: {
+              labels: labels,
+              datasets: [{
+                  label: 'Confidence %',
+                  data: data,
+                  backgroundColor: 'rgba(99, 102, 241, 0.7)',
+                  borderColor: '#6366f1',
+                  borderWidth: 1,
+                  borderRadius: 4
+              }]
+          },
+          options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                  legend: { display: false }
+              },
+              scales: {
+                  y: { beginAtZero: true, max: 100, ticks: { maxTicksLimit: 5 } }
+              }
+          }
+      });
+
+      // Scatter Chart
+      const scatterCtx = document.getElementById('scatterChart').getContext('2d');
+      const lengths = {{ recent_lengths | tojson | safe }};
+
+      // Combine length and confidence into {x, y} objects
+      const scatterData = labels.map((label, index) => ({
+          x: lengths[index],
+          y: data[index]
+      }));
+
+      new Chart(scatterCtx, {
+          type: 'scatter',
+          data: {
+              datasets: [{
+                  label: 'Message',
+                  data: scatterData,
+                  backgroundColor: '#ec4899',
+                  borderColor: '#be185d',
+                  pointRadius: 6,
+                  pointHoverRadius: 8
+              }]
+          },
+          options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                  legend: { display: false },
+                  tooltip: {
+                      callbacks: {
+                          label: (context) => `Length: ${context.raw.x} chars, Conf: ${context.raw.y}%`
+                      }
+                  }
+              },
+              scales: {
+                  x: { title: { display: true, text: 'Message Length (Chars)', color: '#94a3b8' }, beginAtZero: true },
+                  y: { title: { display: true, text: 'Confidence %', color: '#94a3b8' }, beginAtZero: true, max: 100 }
+              }
+          }
+      });
+      {% endif %}
+
+      {% if confidence %}
+      // Threat Meter Gauge Chart
+      const gaugeCtx = document.getElementById('gaugeChart').getContext('2d');
+      const confValue = parseFloat("{{ confidence }}");
+      const isSpam = "{{ result }}" === "Spam";
+
+      // Color based on result
+      const gaugeColor = isSpam ? '#ef4444' : '#10b981';
+
+      new Chart(gaugeCtx, {
+          type: 'doughnut',
+          data: {
+              datasets: [{
+                  data: [confValue, 100 - confValue],
+                  backgroundColor: [gaugeColor, 'rgba(255, 255, 255, 0.05)'],
+                  borderWidth: 0,
+                  circumference: 180,
+                  rotation: 270
+              }]
+          },
+          options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '80%',
+              plugins: {
+                  legend: { display: false },
+                  tooltip: { enabled: false }
+              }
+          }
+      });
+      {% endif %}
+    </script>
+  </body>
+</html>
